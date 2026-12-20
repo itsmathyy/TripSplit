@@ -21,6 +21,7 @@
             <a href="#overview" class="nav-link active">⌂ Overview</a>
             <a href="#participants" class="nav-link">♧ Participants</a>
             <a href="#add-expense" class="nav-link">＋ Add Expense</a>
+            <a href="#restaurant-bill" class="nav-link">🍽 Restaurant Bill</a>
             <a href="#history" class="nav-link">▤ Expense History</a>
             <a href="#balances" class="nav-link">↔ Settlements</a>
         </nav>
@@ -103,19 +104,19 @@
                 </div>
             </section>
 
-<section class="card" id="participantBreakdown">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">SPENDING ANALYSIS</span>
-            <h2>Paid vs Actual Share</h2>
-        </div>
-        <span class="section-icon">📊</span>
-    </div>
+            <section class="card" id="participantBreakdown">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">SPENDING ANALYSIS</span>
+                        <h2>Paid vs Actual Share</h2>
+                    </div>
+                    <span class="section-icon">📊</span>
+                </div>
 
-    <div class="breakdown-grid" id="breakdownList">
-        <p>Add expenses to see the breakdown.</p>
-    </div>
-</section>
+                <div class="breakdown-grid" id="breakdownList">
+                    <p>Add expenses to see the breakdown.</p>
+                </div>
+            </section>
 
             <section class="card" id="participants">
                 <div class="section-heading">
@@ -167,6 +168,48 @@
                     </div>
 
                     <button onclick="addExpense()" class="add-expense-button">+ Save Expense</button>
+                </div>
+            </section>
+
+            <section class="card" id="restaurant-bill">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">SMART BILL SPLITTING</span>
+                        <h2>Restaurant Bill</h2>
+                        <p>Add food items, GST rates and who ate what.</p>
+                    </div>
+                    <span class="section-icon">🍽️</span>
+                </div>
+
+                <div class="expense-form">
+                    <div class="form-field">
+                        <label for="restaurantName">Restaurant / Bill description</label>
+                        <input type="text" id="restaurantName" placeholder="e.g. Dinner at ABC Restaurant">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="restaurantPaidBy">Who paid the bill?</label>
+                        <select id="restaurantPaidBy">
+                            <option value="">Select payer</option>
+                        </select>
+                    </div>
+
+                    <div class="section-heading">
+                        <h3>Food Items</h3>
+                        <button type="button" onclick="addRestaurantItem()">+ Add Item</button>
+                    </div>
+
+                    <div id="restaurantItems"></div>
+
+                    <div class="restaurant-total">
+                        <p>Subtotal: <strong id="restaurantSubtotal">₹0.00</strong></p>
+                        <p>Total GST: <strong id="restaurantGST">₹0.00</strong></p>
+                        <h3>Total Bill: <strong id="restaurantTotal">₹0.00</strong></h3>
+                    </div>
+
+                    <button type="button" onclick="saveRestaurantBill()" class="add-expense-button">
+                        Save Restaurant Bill
+                    </button>
                 </div>
             </section>
 

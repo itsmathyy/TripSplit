@@ -5,6 +5,7 @@ let currentTripId = null;
 let participants = [];
 let expenses = [];
 let settlements = [];
+let restaurantItemCount = 0;
 
 async function loadTripData(tripId) {
     try {
@@ -53,7 +54,6 @@ async function loadTripData(tripId) {
         updateExpenses();
         updateDashboard();
         updateBalances();
-
     } catch (error) {
         alert("Error loading trip: " + error.message);
     }
@@ -75,7 +75,6 @@ async function createTrip() {
         });
 
         const data = await response.json();
-
         if (!response.ok) throw new Error(data.error);
 
         currentTripId = data.id;
@@ -90,13 +89,16 @@ async function createTrip() {
         document.getElementById("tripTitle").textContent = data.name;
         document.getElementById("tripName").value = "";
 
+        document.getElementById("restaurantItems").innerHTML = "";
+        restaurantItemCount = 0;
+        calculateRestaurantTotals();
+
         updateParticipants();
         updateDashboard();
         updateExpenses();
         updateBalances();
 
         alert("Trip created successfully!");
-
     } catch (error) {
         alert("Error creating trip: " + error.message);
     }
@@ -133,7 +135,6 @@ async function addParticipant() {
         });
 
         const data = await response.json();
-
         if (!response.ok) throw new Error(data.error);
 
         participants.push({
@@ -146,7 +147,6 @@ async function addParticipant() {
         updateParticipants();
         updateDashboard();
         updateBalances();
-
     } catch (error) {
         alert("Error adding participant: " + error.message);
     }
@@ -156,10 +156,15 @@ function updateParticipants() {
     const list = document.getElementById("participantList");
     const payer = document.getElementById("paidBy");
     const splitArea = document.getElementById("splitParticipants");
+    const restaurantPayer = document.getElementById("restaurantPaidBy");
 
     list.innerHTML = "";
     payer.innerHTML = '<option value="">Select payer</option>';
     splitArea.innerHTML = "";
+
+    if (restaurantPayer) {
+        restaurantPayer.innerHTML = '<option value="">Select payer</option>';
+    }
 
     participants.forEach((person, index) => {
         const li = document.createElement("li");
@@ -170,6 +175,13 @@ function updateParticipants() {
         option.value = index;
         option.textContent = person.name;
         payer.appendChild(option);
+
+        if (restaurantPayer) {
+            const restaurantOption = document.createElement("option");
+            restaurantOption.value = index;
+            restaurantOption.textContent = person.name;
+            restaurantPayer.appendChild(restaurantOption);
+        }
 
         const label = document.createElement("label");
         const checkbox = document.createElement("input");
@@ -182,6 +194,8 @@ function updateParticipants() {
         label.appendChild(document.createTextNode(person.name));
         splitArea.appendChild(label);
     });
+
+    refreshRestaurantItems();
 }
 
 async function addExpense() {
@@ -241,7 +255,6 @@ async function addExpense() {
         });
 
         const data = await response.json();
-
         if (!response.ok) throw new Error(data.error);
 
         expenses.push({
@@ -263,9 +276,217 @@ async function addExpense() {
         updateBalances();
 
         alert("Expense saved successfully!");
-
     } catch (error) {
         alert("Error adding expense: " + error.message);
+    }
+}
+
+function addRestaurantItem() {
+    if (participants.length === 0) {
+        alert("Add participants first");
+        return;
+    }
+
+    const container = document.getElementById("restaurantItems");
+    const index = restaurantItemCount++;
+
+    const card = document.createElement("div");
+    card.className = "restaurant-item";
+    card.dataset.itemIndex = index;
+
+    card.innerHTML = `
+        <h3>Item ${index + 1}</h3>
+        <label>Item name</label>
+        <input type="text" data-field="description" placeholder="e.g. Pizza">
+
+        <label>Base amount (₹)</label>
+        <input type="number" data-field="amount" min="0.01" step="0.01" placeholder="Amount">
+
+        <label>GST rate (%)</label>
+        <input type="number" data-field="gst" min="0" max="100" step="0.01" value="5">
+
+        <div class="restaurant-participants" id="restaurantParticipants_${index}"></div>
+
+        <button type="button" class="remove-item">Remove Item</button>
+    `;
+
+    container.appendChild(card);
+
+    card.querySelectorAll("input").forEach(input => {
+        input.addEventListener("input", calculateRestaurantTotals);
+    });
+
+    card.querySelector(".remove-item").addEventListener("click", () => {
+        card.remove();
+        calculateRestaurantTotals();
+    });
+
+    refreshRestaurantItems();
+    calculateRestaurantTotals();
+}
+
+function refreshRestaurantItems() {
+    document.querySelectorAll(".restaurant-item").forEach(card => {
+        const area = card.querySelector(".restaurant-participants");
+
+        if (!area) return;
+
+        const selected = Array.from(
+            area.querySelectorAll("input:checked")
+        ).map(input => input.value);
+
+        area.innerHTML = "<strong>Who ate this item?</strong>";
+
+        participants.forEach(person => {
+            const label = document.createElement("label");
+            const checkbox = document.createElement("input");
+
+            checkbox.type = "checkbox";
+            checkbox.value = person.id;
+            checkbox.checked = selected.length === 0 ||
+                selected.includes(person.id);
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(person.name));
+            area.appendChild(label);
+        });
+    });
+}
+
+function calculateRestaurantTotals() {
+    let subtotal = 0;
+    let gstTotal = 0;
+
+    document.querySelectorAll(".restaurant-item").forEach(card => {
+        const amount = Number(card.querySelector('[data-field="amount"]').value);
+        const rate = Number(card.querySelector('[data-field="gst"]').value);
+
+        if (
+            Number.isFinite(amount) &&
+            amount > 0 &&
+            Number.isFinite(rate) &&
+            rate >= 0 &&
+            rate <= 100
+        ) {
+            const basePaise = Math.round(amount * 100);
+            const gstPaise = Math.round(basePaise * rate / 100);
+
+            subtotal += basePaise;
+            gstTotal += gstPaise;
+        }
+    });
+
+    document.getElementById("restaurantSubtotal").textContent =
+        formatMoney(subtotal);
+
+    document.getElementById("restaurantGST").textContent =
+        formatMoney(gstTotal);
+
+    document.getElementById("restaurantTotal").textContent =
+        formatMoney(subtotal + gstTotal);
+}
+
+async function saveRestaurantBill() {
+    if (!currentTripId) {
+        alert("Create a trip first");
+        return;
+    }
+
+    if (participants.length === 0) {
+        alert("Add participants first");
+        return;
+    }
+
+    const payer = document.getElementById("restaurantPaidBy").value;
+    const description =
+        document.getElementById("restaurantName").value.trim() ||
+        "Restaurant bill";
+
+    if (payer === "") {
+        alert("Select who paid for the restaurant bill");
+        return;
+    }
+
+    const cards = Array.from(
+        document.querySelectorAll(".restaurant-item")
+    );
+
+    if (cards.length === 0) {
+        alert("Add at least one restaurant item");
+        return;
+    }
+
+    const items = [];
+
+    for (const card of cards) {
+        const name = card.querySelector('[data-field="description"]').value.trim();
+        const amount = Number(card.querySelector('[data-field="amount"]').value);
+        const rate = Number(card.querySelector('[data-field="gst"]').value);
+
+        const participantIds = Array.from(
+            card.querySelectorAll(".restaurant-participants input:checked")
+        ).map(input => input.value);
+
+        const baseAmountPaise = Math.round(amount * 100);
+
+        if (!name || !Number.isFinite(amount) || amount <= 0) {
+            alert("Enter a valid name and amount for every item");
+            return;
+        }
+
+        if (
+            !Number.isFinite(rate) ||
+            rate < 0 ||
+            rate > 100
+        ) {
+            alert("Enter a valid GST rate between 0 and 100");
+            return;
+        }
+
+        if (!Number.isSafeInteger(baseAmountPaise) || baseAmountPaise <= 0) {
+            alert("One of the item amounts is too large or invalid");
+            return;
+        }
+
+        if (participantIds.length === 0) {
+            alert("Select at least one person for every item");
+            return;
+        }
+
+        items.push({
+            description: name,
+            base_amount_paise: baseAmountPaise,
+            gst_rate: rate,
+            participant_ids: participantIds
+        });
+    }
+
+    try {
+        const response = await fetch(`${API}/restaurant-items`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                trip_id: currentTripId,
+                paid_by: participants[Number(payer)].id,
+                description,
+                items
+            })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+
+        document.getElementById("restaurantName").value = "";
+        document.getElementById("restaurantItems").innerHTML = "";
+        restaurantItemCount = 0;
+
+        calculateRestaurantTotals();
+
+        await loadTripData(currentTripId);
+
+        alert("Restaurant bill saved successfully!");
+    } catch (error) {
+        alert("Error saving restaurant bill: " + error.message);
     }
 }
 
@@ -377,16 +598,21 @@ function updateDashboard() {
 
         const net = netBalances[index];
 
-        item.innerHTML = `
-            <h3>${person.name}</h3>
-            <p>Paid: ${formatMoney(balances[index].paid)}</p>
-            <p>Actual share: ${formatMoney(balances[index].share)}</p>
-            <strong>
-                ${net >= 0 ? "Gets back: " : "Owes: "}
-                ${formatMoney(Math.abs(net))}
-            </strong>
-        `;
+        const heading = document.createElement("h3");
+        heading.textContent = person.name;
 
+        const paid = document.createElement("p");
+        paid.textContent = "Paid: " + formatMoney(balances[index].paid);
+
+        const share = document.createElement("p");
+        share.textContent = "Actual share: " + formatMoney(balances[index].share);
+
+        const result = document.createElement("strong");
+        result.textContent =
+            (net >= 0 ? "Gets back: " : "Owes: ") +
+            formatMoney(Math.abs(net));
+
+        item.append(heading, paid, share, result);
         breakdown.appendChild(item);
     });
 }
@@ -446,7 +672,6 @@ function updateSettlements(balances) {
 
     while (i < debtors.length && j < creditors.length) {
         const amount = Math.min(debtors[i].amount, creditors[j].amount);
-
         const from = debtors[i].index;
         const to = creditors[j].index;
 
@@ -461,7 +686,9 @@ function updateSettlements(balances) {
 
         const button = document.createElement("button");
         button.textContent = "Mark Paid";
-        button.addEventListener("click", () => recordSettlement(from, to, amount));
+        button.addEventListener("click", () =>
+            recordSettlement(from, to, amount)
+        );
 
         item.appendChild(button);
         list.appendChild(item);
@@ -517,7 +744,6 @@ async function recordSettlement(from, to, suggestedAmount) {
         });
 
         const data = await response.json();
-
         if (!response.ok) throw new Error(data.error);
 
         settlements.push(data);
@@ -526,7 +752,6 @@ async function recordSettlement(from, to, suggestedAmount) {
         updateDashboard();
 
         alert("Payment recorded successfully!");
-
     } catch (error) {
         alert("Error recording payment: " + error.message);
     }
@@ -548,7 +773,6 @@ async function restoreTrip() {
             const trip = trips[trips.length - 1];
             savedTripId = trip.id;
             savedTripName = trip.name;
-
         } else if (!savedTripName) {
             const trip = trips.find(item => item.id === savedTripId);
             savedTripName = trip ? trip.name : "My Trip";
@@ -561,7 +785,6 @@ async function restoreTrip() {
         document.getElementById("tripTitle").textContent = savedTripName;
 
         await loadTripData(savedTripId);
-
     } catch (error) {
         alert("Error restoring trip: " + error.message);
     }
