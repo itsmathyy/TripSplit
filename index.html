@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TripSplit | Travel Expense Manager</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">T</div>
+            <h2>TripSplit</h2>
+        </div>
+
+        <p class="nav-heading">WORKSPACE</p>
+
+        <nav>
+            <a href="#overview" class="nav-link active">⌂ Overview</a>
+            <a href="#participants" class="nav-link">♧ Participants</a>
+            <a href="#add-expense" class="nav-link">＋ Add Expense</a>
+            <a href="#history" class="nav-link">▤ Expense History</a>
+            <a href="#balances" class="nav-link">↔ Settlements</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-note">
+                <span>✈</span>
+                <p>Good trips are better when expenses are shared fairly.</p>
+            </div>
+        </div>
+    </aside>
+
+    <div class="main-wrapper">
+
+        <header class="topbar">
+            <div>
+                <h1>TripSplit</h1>
+                <p>Your travel expense companion</p>
+            </div>
+            <div class="topbar-tag">TRAVEL TOGETHER ✈</div>
+        </header>
+
+        <main>
+
+            <section class="welcome-card" id="overview">
+                <div>
+                    <span class="welcome-label">YOUR TRAVEL SPACE</span>
+                    <h2>Manage your trip expenses.</h2>
+                    <p>Track spending, split bills and settle up with friends.</p>
+                </div>
+                <div class="welcome-emoji">✈</div>
+            </section>
+
+            <section class="trip-section">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">GET STARTED</span>
+                        <h2>Create Your Trip</h2>
+                    </div>
+                    <span class="section-icon">🌍</span>
+                </div>
+
+                <div class="trip-form">
+                    <input type="text" id="tripName" placeholder="Enter your destination or trip name">
+                    <button onclick="createTrip()">Create Trip →</button>
+                </div>
+
+                <h3 id="tripTitle">No trip created yet</h3>
+            </section>
+
+            <section class="dashboard">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">AT A GLANCE</span>
+                        <h2>Trip Summary</h2>
+                    </div>
+                </div>
+
+                <div class="summary-grid">
+                    <div class="summary-card purple-card">
+                        <div class="stat-icon">₹</div>
+                        <h3>Total Spent</h3>
+                        <p id="totalSpent">₹0.00</p>
+                        <span>Combined trip expenses</span>
+                    </div>
+
+                    <div class="summary-card blue-card">
+                        <div class="stat-icon">♧</div>
+                        <h3>Participants</h3>
+                        <p id="participantCount">0</p>
+                        <span>People in this trip</span>
+                    </div>
+
+                    <div class="summary-card pink-card">
+                        <div class="stat-icon">▤</div>
+                        <h3>Expenses</h3>
+                        <p id="expenseCount">0</p>
+                        <span>Recorded transactions</span>
+                    </div>
+                </div>
+            </section>
+
+<section class="card" id="participantBreakdown">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">SPENDING ANALYSIS</span>
+            <h2>Paid vs Actual Share</h2>
+        </div>
+        <span class="section-icon">📊</span>
+    </div>
+
+    <div class="breakdown-grid" id="breakdownList">
+        <p>Add expenses to see the breakdown.</p>
+    </div>
+</section>
+
+            <section class="card" id="participants">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">YOUR GROUP</span>
+                        <h2>Travel Buddies</h2>
+                    </div>
+                    <span class="section-icon">👥</span>
+                </div>
+
+                <div class="input-group">
+                    <input type="text" id="friendName" placeholder="Enter friend's name">
+                    <button onclick="addParticipant()">+ Add Friend</button>
+                </div>
+
+                <ul id="participantList"></ul>
+            </section>
+
+            <section class="card" id="add-expense">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">RECORD SPENDING</span>
+                        <h2>Add an Expense</h2>
+                    </div>
+                    <span class="section-icon">💳</span>
+                </div>
+
+                <div class="expense-form">
+                    <div class="form-field">
+                        <label for="expenseName">Expense description</label>
+                        <input type="text" id="expenseName" placeholder="e.g. Hotel, food, transport">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="expenseAmount">Amount (₹)</label>
+                        <input type="number" id="expenseAmount" placeholder="Enter amount" min="0.01" step="0.01">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="paidBy">Who paid?</label>
+                        <select id="paidBy">
+                            <option value="">Select payer</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Split between</label>
+                        <div id="splitParticipants"></div>
+                    </div>
+
+                    <button onclick="addExpense()" class="add-expense-button">+ Save Expense</button>
+                </div>
+            </section>
+
+            <div class="bottom-grid">
+
+                <section class="card" id="history">
+                    <div class="section-heading">
+                        <div>
+                            <span class="eyebrow">TRANSACTIONS</span>
+                            <h2>Expense History</h2>
+                        </div>
+                        <span class="section-icon">📋</span>
+                    </div>
+
+                    <div id="expenseList">
+                        <p>No expenses added yet.</p>
+                    </div>
+                </section>
+
+                <section class="card" id="balances">
+                    <div class="section-heading">
+                        <div>
+                            <span class="eyebrow">YOUR GROUP BALANCE</span>
+                            <h2>Individual Balances</h2>
+                        </div>
+                        <span class="section-icon">⚖</span>
+                    </div>
+
+                    <div id="balanceList">
+                        <p>Add participants and expenses to see balances.</p>
+                    </div>
+                </section>
+
+            </div>
+
+            <section class="card settlement-section">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">FINAL STEP</span>
+                        <h2>Settlement Suggestions</h2>
+                    </div>
+                    <span class="section-icon">🤝</span>
+                </div>
+
+                <div id="settlementList">
+                    <p>No settlements yet.</p>
+                </div>
+            </section>
+
+        </main>
+
+        <footer>
+            <p>TripSplit © 2026 · Made for better trips ✈</p>
+        </footer>
+
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

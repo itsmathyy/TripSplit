@@ -1,0 +1,21 @@
+{
+  "name": "trip_splitter",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+"scripts": {
+  "start": "node server.js",
+  "dev": "node --watch server.js"
+},
+  
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}
