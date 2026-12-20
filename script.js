@@ -1,25 +1,34 @@
 
+const API = "https://tripsplit-b2s1.onrender.com/api";
+
 let currentTripId = null;
 let participants = [];
 let expenses = [];
+let settlements = [];
 
 async function loadTripData(tripId) {
     try {
-        const [participantResponse, expenseResponse] = await Promise.all([
-            fetch(`https://tripsplit-b2s1.onrender.com/api/participants/${tripId}`),
-            fetch(`https://tripsplit-b2s1.onrender.com/api/expenses/${tripId}`)
-        ]);
+        const [participantResponse, expenseResponse, settlementResponse] =
+            await Promise.all([
+                fetch(`${API}/participants/${tripId}`),
+                fetch(`${API}/expenses/${tripId}`),
+                fetch(`${API}/settlements/${tripId}`)
+            ]);
 
         const participantData = await participantResponse.json();
         const expenseData = await expenseResponse.json();
+        const settlementData = await settlementResponse.json();
 
         if (!participantResponse.ok) throw new Error(participantData.error);
         if (!expenseResponse.ok) throw new Error(expenseData.error);
+        if (!settlementResponse.ok) throw new Error(settlementData.error);
 
         participants = participantData.map(person => ({
             id: person.id,
             name: person.name
         }));
+
+        settlements = settlementData;
 
         expenses = expenseData.map(expense => {
             const splits = expense.expense_splits.map(split => ({
@@ -59,7 +68,7 @@ async function createTrip() {
     }
 
     try {
-        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/trips", {
+        const response = await fetch(`${API}/trips`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name: tripName })
@@ -76,6 +85,7 @@ async function createTrip() {
 
         participants = [];
         expenses = [];
+        settlements = [];
 
         document.getElementById("tripTitle").textContent = data.name;
         document.getElementById("tripName").value = "";
@@ -105,16 +115,21 @@ async function addParticipant() {
         return;
     }
 
-    if (participants.some(person => person.name.toLowerCase() === name.toLowerCase())) {
+    if (participants.some(person =>
+        person.name.toLowerCase() === name.toLowerCase()
+    )) {
         alert("This participant already exists");
         return;
     }
 
     try {
-        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/participants", {
+        const response = await fetch(`${API}/participants`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ trip_id: currentTripId, name })
+            body: JSON.stringify({
+                trip_id: currentTripId,
+                name
+            })
         });
 
         const data = await response.json();
@@ -213,7 +228,7 @@ async function addExpense() {
     }));
 
     try {
-        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/expenses", {
+        const response = await fetch(`${API}/expenses`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -272,19 +287,53 @@ function updateExpenses() {
         item.className = "expense-item";
 
         const people = expense.participants
-            .map(index => participants[index].name)
+            .map(index => participants[index]?.name || "Unknown")
             .join(", ");
 
         item.textContent =
             expense.name + " - " +
             formatMoney(expense.amount) +
-            " | Paid by: " + participants[expense.payer].name +
+            " | Paid by: " +
+            (participants[expense.payer]?.name || "Unknown") +
             " | Split between: " + people;
 
         list.appendChild(item);
     });
 }
 
+function calculateBalances() {
+    const balances = participants.map(() => 0);
+
+    expenses.forEach(expense => {
+        if (expense.payer < 0) return;
+
+        balances[expense.payer] += expense.amount;
+
+        expense.splits.forEach(split => {
+            if (split.participant >= 0) {
+                balances[split.participant] -= split.share;
+            }
+        });
+    });
+
+    settlements.forEach(payment => {
+        const from = participants.findIndex(
+            person => person.id === payment.from_participant
+        );
+
+        const to = participants.findIndex(
+            person => person.id === payment.to_participant
+        );
+
+        if (from >= 0 && to >= 0) {
+            const amount = Number(payment.amount_paise);
+            balances[from] += amount;
+            balances[to] -= amount;
+        }
+    });
+
+    return balances;
+}
 
 function updateDashboard() {
     const total = expenses.reduce(
@@ -320,41 +369,26 @@ function updateDashboard() {
         });
     });
 
+    const netBalances = calculateBalances();
+
     participants.forEach((person, index) => {
         const item = document.createElement("div");
         item.className = "breakdown-item";
 
-        const net = balances[index].paid - balances[index].share;
+        const net = netBalances[index];
 
         item.innerHTML = `
             <h3>${person.name}</h3>
             <p>Paid: ${formatMoney(balances[index].paid)}</p>
             <p>Actual share: ${formatMoney(balances[index].share)}</p>
-            <strong>${net >= 0 ? "Gets back: " : "Owes: "}
-            ${formatMoney(Math.abs(net))}</strong>
+            <strong>
+                ${net >= 0 ? "Gets back: " : "Owes: "}
+                ${formatMoney(Math.abs(net))}
+            </strong>
         `;
 
         breakdown.appendChild(item);
     });
-}
-
-
-function calculateBalances() {
-    const balances = participants.map(() => 0);
-
-    expenses.forEach(expense => {
-        if (expense.payer < 0) return;
-
-        balances[expense.payer] += expense.amount;
-
-        expense.splits.forEach(split => {
-            if (split.participant >= 0) {
-                balances[split.participant] -= split.share;
-            }
-        });
-    });
-
-    return balances;
 }
 
 function updateBalances() {
@@ -411,19 +445,25 @@ function updateSettlements(balances) {
     let j = 0;
 
     while (i < debtors.length && j < creditors.length) {
-        const amount = Math.min(
-            debtors[i].amount,
-            creditors[j].amount
-        );
+        const amount = Math.min(debtors[i].amount, creditors[j].amount);
+
+        const from = debtors[i].index;
+        const to = creditors[j].index;
 
         const item = document.createElement("div");
         item.className = "settlement-item";
 
-        item.textContent =
-            participants[debtors[i].index].name + " pays " +
-            participants[creditors[j].index].name + " " +
-            formatMoney(amount);
+        item.appendChild(document.createTextNode(
+            participants[from].name + " pays " +
+            participants[to].name + " " +
+            formatMoney(amount) + " "
+        ));
 
+        const button = document.createElement("button");
+        button.textContent = "Mark Paid";
+        button.addEventListener("click", () => recordSettlement(from, to, amount));
+
+        item.appendChild(button);
         list.appendChild(item);
 
         debtors[i].amount -= amount;
@@ -438,25 +478,77 @@ function updateSettlements(balances) {
     }
 }
 
+async function recordSettlement(from, to, suggestedAmount) {
+    const entered = prompt(
+        "Enter amount paid (₹):",
+        (suggestedAmount / 100).toFixed(2)
+    );
+
+    if (entered === null) return;
+
+    const amount = Number(entered);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        alert("Enter a valid payment amount.");
+        return;
+    }
+
+    const amountPaise = Math.round(amount * 100);
+
+    if (
+        !Number.isSafeInteger(amountPaise) ||
+        amountPaise <= 0 ||
+        amountPaise > suggestedAmount
+    ) {
+        alert("Enter an amount up to " + formatMoney(suggestedAmount));
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API}/settlements`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                trip_id: currentTripId,
+                from_participant: participants[from].id,
+                to_participant: participants[to].id,
+                amount_paise: amountPaise
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error);
+
+        settlements.push(data);
+
+        updateBalances();
+        updateDashboard();
+
+        alert("Payment recorded successfully!");
+
+    } catch (error) {
+        alert("Error recording payment: " + error.message);
+    }
+}
+
 async function restoreTrip() {
     try {
         let savedTripId = localStorage.getItem("currentTripId");
         let savedTripName = localStorage.getItem("currentTripName");
 
-        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/trips");
+        const response = await fetch(`${API}/trips`);
         const trips = await response.json();
 
-        if (!response.ok) {
-            throw new Error("Could not load trips");
-        }
+        if (!response.ok) throw new Error("Could not load trips");
 
         if (!savedTripId) {
             if (trips.length === 0) return;
 
             const trip = trips[trips.length - 1];
-
             savedTripId = trip.id;
             savedTripName = trip.name;
+
         } else if (!savedTripName) {
             const trip = trips.find(item => item.id === savedTripId);
             savedTripName = trip ? trip.name : "My Trip";
@@ -466,7 +558,6 @@ async function restoreTrip() {
         localStorage.setItem("currentTripName", savedTripName);
 
         currentTripId = savedTripId;
-
         document.getElementById("tripTitle").textContent = savedTripName;
 
         await loadTripData(savedTripId);
