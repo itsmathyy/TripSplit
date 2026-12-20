@@ -155,6 +155,42 @@ app.get("/api/expenses/:trip_id", async (req, res) => {
 
     res.json(data);
 });
+app.get("/api/settlements/:trip_id", async (req, res) => {
+    const { data, error } = await supabase
+        .from("settlements")
+        .select("*")
+        .eq("trip_id", req.params.trip_id);
+
+    if (error) return res.status(500).json({ error: error.message });
+    res.json(data);
+});
+
+app.post("/api/settlements", async (req, res) => {
+    const { trip_id, from_participant, to_participant, amount_paise } = req.body;
+
+    if (
+        !trip_id || !from_participant || !to_participant ||
+        from_participant === to_participant ||
+        !Number.isSafeInteger(amount_paise) || amount_paise <= 0
+    ) {
+        return res.status(400).json({ error: "Invalid settlement details" });
+    }
+
+    const { data, error } = await supabase
+        .from("settlements")
+        .insert([{
+            trip_id,
+            from_participant,
+            to_participant,
+            amount_paise
+        }])
+        .select()
+        .single();
+
+    if (error) return res.status(500).json({ error: error.message });
+
+    res.status(201).json(data);
+});
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
