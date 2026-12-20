@@ -6,8 +6,8 @@ let expenses = [];
 async function loadTripData(tripId) {
     try {
         const [participantResponse, expenseResponse] = await Promise.all([
-            fetch(`http://localhost:3000/api/participants/${tripId}`),
-            fetch(`http://localhost:3000/api/expenses/${tripId}`)
+            fetch(`https://tripsplit-b2s1.onrender.com/api/participants/${tripId}`),
+            fetch(`https://tripsplit-b2s1.onrender.com/api/expenses/${tripId}`)
         ]);
 
         const participantData = await participantResponse.json();
@@ -59,7 +59,7 @@ async function createTrip() {
     }
 
     try {
-        const response = await fetch("http://localhost:3000/api/trips", {
+        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/trips", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name: tripName })
@@ -111,7 +111,7 @@ async function addParticipant() {
     }
 
     try {
-        const response = await fetch("http://localhost:3000/api/participants", {
+        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/participants", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ trip_id: currentTripId, name })
@@ -213,7 +213,7 @@ async function addExpense() {
     }));
 
     try {
-        const response = await fetch("http://localhost:3000/api/expenses", {
+        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/expenses", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -443,7 +443,7 @@ async function restoreTrip() {
         let savedTripId = localStorage.getItem("currentTripId");
         let savedTripName = localStorage.getItem("currentTripName");
 
-        const response = await fetch("http://localhost:3000/api/trips");
+        const response = await fetch("https://tripsplit-b2s1.onrender.com/api/trips");
         const trips = await response.json();
 
         if (!response.ok) {
